@@ -5,21 +5,27 @@
 #include "DeviceMap.h"
 #include "Measurement.h"
 #include "Source.h"
+#include <memory>
 #include <modbus/modbus-tcp.h>
 #include <modbus/modbus.h>
 #include <vector>
 
+struct ModbusContextDeleter {
+    void operator()(modbus_t *ctx) const {
+        modbus_close(ctx);
+        modbus_free(ctx);
+    }
+};
+
 class ModbusSource : public Source {
   public:
     ModbusSource(DeviceMap map, FieldRegistry &field_registry);
-    ~ModbusSource();
 
     std::vector<Measurement> Poll() override;
 
   private:
     DeviceMap map_;
-    modbus_t *ctx_;
-    std::vector<FieldMetadata> meta_;
+    std::unique_ptr<modbus_t, ModbusContextDeleter> ctx_;
     std::vector<FieldId> ids_;
 
     FieldValue DecodeRegisters(const std::uint16_t *r, int count,

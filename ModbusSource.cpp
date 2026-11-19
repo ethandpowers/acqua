@@ -11,23 +11,22 @@ ModbusSource::ModbusSource(DeviceMap map, FieldRegistry &field_registry)
     for (DeviceField &field : map.fields) {
         if (!field.modbus)
             continue;
-        ids_.push_back(field_registry.Register(FieldMetadata{
-            .name = field.field, .type = ToFieldType(field.type)}));
+        ids_.push_back(field_registry.Register(
+            FieldMetadata{.name = map.name + "." + field.field,
+                          .type = ToFieldType(field.type)}));
     }
 
-    ctx_ = modbus_new_tcp_pi(map.host.c_str(), map.service.c_str());
+    ctx_.reset(modbus_new_tcp_pi(map.host.c_str(), map.service.c_str()));
     if (ctx_ == NULL) {
         throw std::runtime_error("Failed to allocate modbus context");
     }
-    modbus_set_slave(ctx_, 1);
+    modbus_set_slave(ctx_.get(), map.modbus_device_id.value_or(1));
 
     // TODO: Move connection logic into own function?
-    if (modbus_connect(ctx_)) {
+    if (modbus_connect(ctx_.get())) {
         throw std::runtime_error("Modbus connection failed");
     }
 };
-
-ModbusSource::~ModbusSource() { modbus_free(ctx_); };
 
 std::vector<Measurement> ModbusSource::Poll() {
     std::vector<Measurement> measurements = {};
@@ -42,9 +41,9 @@ std::vector<Measurement> ModbusSource::Poll() {
             continue;
 
         int count = field.modbus->reg_end - field.modbus->reg_start + 1;
-        if (modbus_read_registers(ctx_, field.modbus->reg_start, count, regs) !=
-            count) {
-            continue; // later: emit a Measurement with bad quality instead
+        if (modbus_read_registers(ctx_.get(), field.modbus->reg_start, count,
+                                  regs) != count) {
+            throw std::runtime_error("Modbus read failed");
         }
         measurements.push_back(
             {ids_[i], now, DecodeRegisters(regs, count, field.type)});
