@@ -1,48 +1,58 @@
 
+#include "AcquaConfig.h"
 #include "DeviceMap.h"
 #include "Measurement.h"
 #include "ModbusSource.h"
 #include <exception>
 #include <iostream>
+#include <memory>
 #include <string>
 #include <unistd.h>
+#include <vector>
 
-int main(int argc, char *argv[]) {
-    if (argc < 3) {
-        std::cerr << "Usage: acqua <address_map> <field>\n";
+int main() {
+    AcquaConfig config;
+    try {
+        config = GetAcquaConfig();
+    } catch (std::exception &e) {
+        std::cerr << "Failed to parse configuration: " << e.what() << "\n";
         return 1;
     }
 
-    DeviceMap map = ParseDeviceMap(argv[1]);
+    FieldRegistry field_registry;
+    std::vector<std::unique_ptr<Source>> sources;
 
-    // Could be command "list" or a field to query
-    if (std::string(argv[2]) == "list") {
-        map.Print();
-        return 0;
+    for (SourceConfig &source_config : config.sources) {
+        switch (source_config.type) {
+        case SourceType::Modbus: {
+            DeviceMap map = ParseDeviceMap(source_config.config_file);
+
+            sources.push_back(std::make_unique<ModbusSource>(
+                source_config.name, std::move(map), field_registry));
+
+            break;
+        }
+        }
     }
 
-    FieldRegistry field_registry;
-
-    ModbusSource source = ModbusSource(map, field_registry);
-
     while (true) {
-        std::vector<Measurement> measurements = {};
+        for (std::unique_ptr<Source> &source : sources) {
+            std::vector<Measurement> measurements = {};
 
-        try {
-            measurements = source.Poll();
-        } catch (std::exception &e) {
-            std::cerr << e.what() << "\n";
-            sleep(5);
-        }
+            try {
+                measurements = source->Poll();
+            } catch (std::exception &e) {
+                std::cerr << e.what() << "\n";
+                sleep(5);
+            }
 
-        for (Measurement &m : measurements) {
-            std::string field_name = field_registry.Get(m.id).name;
-            if (!field_name.ends_with(argv[2]))
-                continue;
-            std::cout << field_name << ": " << FieldValueToString(m.value)
-                      << "\n";
+            for (Measurement &m : measurements) {
+                std::string field_name = field_registry.Get(m.id).name;
+                std::cout << field_name << ": " << FieldValueToString(m.value)
+                          << "\n";
+            }
+            sleep(1);
         }
-        sleep(1);
     }
 
     return 0;
