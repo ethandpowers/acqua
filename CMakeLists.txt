@@ -6,7 +6,7 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-add_executable(acqua main.cpp DeviceMap.cpp ModbusSource.cpp Measurement.cpp)
+add_executable(acqua main.cpp DeviceMap.cpp ModbusSource.cpp Measurement.cpp AcquaConfig.cpp)
 
 target_compile_options(acqua PRIVATE
     $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra>

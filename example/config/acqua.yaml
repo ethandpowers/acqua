@@ -1,0 +1,7 @@
+sources:
+  - type: modbus
+    name: unico_l0_ac_dc
+    config_file: /home/epowers/project-faux/maps/unico_l0_ac_dc.yaml
+  - type: modbus
+    name: unico_l0_dc_ac
+    config_file: /home/epowers/project-faux/maps/unico_l0_dc_ac.yaml

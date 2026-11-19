@@ -14,13 +14,14 @@ static bool IsModbusException(int err) {
     return err >= EMBXILFUN && err <= EMBXGTAR;
 }
 
-ModbusSource::ModbusSource(DeviceMap map, FieldRegistry &field_registry)
+ModbusSource::ModbusSource(std::string name, DeviceMap map,
+                           FieldRegistry &field_registry)
     : map_(map) {
     for (DeviceField &field : map.fields) {
         if (!field.modbus)
             continue;
         ids_.push_back(field_registry.Register(
-            FieldMetadata{.name = map.name + "." + field.field,
+            FieldMetadata{.name = name + "." + field.field,
                           .type = ToFieldType(field.type)}));
     }
 

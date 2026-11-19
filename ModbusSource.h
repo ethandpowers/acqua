@@ -19,7 +19,8 @@ struct ModbusContextDeleter {
 
 class ModbusSource : public Source {
   public:
-    ModbusSource(DeviceMap map, FieldRegistry &field_registry);
+    ModbusSource(std::string name, DeviceMap map,
+                 FieldRegistry &field_registry);
 
     std::vector<Measurement> Poll() override;
 
