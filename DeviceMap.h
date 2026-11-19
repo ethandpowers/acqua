@@ -1,6 +1,7 @@
-#ifndef H_ADDRESS_MAP
-#define H_ADDRESS_MAP
+#ifndef H_DEVICE_MAP
+#define H_DEVICE_MAP
 
+#include "Measurement.h"
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -32,7 +33,7 @@ struct BacnetOpts {
     int instance;
 };
 
-struct AddressEntry {
+struct DeviceField {
     std::string field;
     WireType type;
     WireValue value;
@@ -42,20 +43,23 @@ struct AddressEntry {
     std::string ToString();
 };
 
-struct AddressMap {
+struct DeviceMap {
     std::string name;
+    std::string host;
+    std::string service;
     std::optional<uint8_t> modbus_device_id;
     std::optional<int32_t> bacnet_device_id;
-    std::vector<AddressEntry> fields;
+    std::vector<DeviceField> fields;
 
     void Print();
 };
 
-AddressMap ParseAddressMap(std::string path);
+DeviceMap ParseDeviceMap(std::string path);
 
 bool IsValidReg(int reg);
 int WireTypeBytes(WireType type);
 std::string WireTypeToString(WireType type);
 std::string WireValueToString(WireValue value);
+FieldType ToFieldType(WireType wire_type);
 
-#endif // !H_ADDRESS_MAP
+#endif // !H_DEVICE_MAP

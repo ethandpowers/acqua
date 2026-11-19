@@ -1,4 +1,5 @@
-#include "AddressMap.h"
+#include "DeviceMap.h"
+#include "Measurement.h"
 #include <cstdint>
 #include <iostream>
 #include <stdexcept>
@@ -9,16 +10,25 @@
 #include <yaml-cpp/node/type.h>
 #include <yaml-cpp/yaml.h>
 
-AddressMap ParseAddressMap(std::string path) {
-    AddressMap map;
+DeviceMap ParseDeviceMap(std::string path) {
+    DeviceMap map;
 
     YAML::Node input = YAML::LoadFile(path);
 
     if (!input["name"]) {
         throw std::runtime_error("Invalid field map: Missing device name");
     }
-
     map.name = input["name"].as<std::string>();
+
+    if (!input["host"]) {
+        throw std::runtime_error("Invalid field map: Missing device host");
+    }
+    map.host = input["host"].as<std::string>();
+
+    if (!input["service"]) {
+        throw std::runtime_error("Invalid field map: Missing device service");
+    }
+    map.service = input["service"].as<std::string>();
 
     if (input["modbus_device_id"]) {
         map.modbus_device_id =
@@ -42,7 +52,7 @@ AddressMap ParseAddressMap(std::string path) {
     }
 
     for (unsigned int i = 0; i < input["fields"].size(); i++) {
-        AddressEntry field;
+        DeviceField field;
         YAML::Node fieldYaml = input["fields"][i];
 
         if (!fieldYaml["name"]) {
@@ -171,8 +181,10 @@ AddressMap ParseAddressMap(std::string path) {
 
 bool IsValidReg(int reg) { return reg >= 0 && reg <= 65535; }
 
-void AddressMap::Print() {
+void DeviceMap::Print() {
     std::cout << "Name: " << this->name << "\n";
+    std::cout << "Host: " << this->host << "\n";
+    std::cout << "Service: " << this->service << "\n";
     if (this->modbus_device_id) {
         std::cout << "Modbus Device Id: " << +this->modbus_device_id.value()
                   << "\n";
@@ -183,12 +195,12 @@ void AddressMap::Print() {
     }
 
     std::cout << "Fields:\n";
-    for (AddressEntry &field : this->fields) {
+    for (DeviceField &field : this->fields) {
         std::cout << field.ToString();
     }
 }
 
-std::string AddressEntry::ToString() {
+std::string DeviceField::ToString() {
     std::string result = "Name: " + this->field + "\n" +
                          +"Type: " + WireTypeToString(this->type) + "\n" +
                          +"Default: " + WireValueToString(this->value) + "\n";
@@ -264,4 +276,26 @@ std::string WireValueToString(WireValue value) {
             }
         },
         value);
+}
+
+FieldType ToFieldType(WireType wire_type) {
+    switch (wire_type) {
+    case WireType::String:
+        return FieldType::String;
+    case WireType::Int16:
+        return FieldType::Int64;
+    case WireType::Int32:
+        return FieldType::Int64;
+    case WireType::Uint16:
+        return FieldType::Uint64;
+    case WireType::Uint32:
+        return FieldType::Uint64;
+    case WireType::Float:
+        return FieldType::Double;
+    case WireType::Double:
+        return FieldType::Double;
+    case WireType::Bool:
+        return FieldType::Bool;
+    };
+    throw std::logic_error("Unhandled WireType");
 }
