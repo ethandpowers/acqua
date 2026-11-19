@@ -1,10 +1,18 @@
 #include "ModbusSource.h"
 #include "DeviceMap.h"
 #include "Measurement.h"
+#include <cerrno>
+#include <cstddef>
 #include <cstring>
 #include <modbus-tcp.h>
 #include <modbus.h>
 #include <stdexcept>
+#include <string>
+
+// Modbus exceptions do not require a reconnect
+static bool IsModbusException(int err) {
+    return err >= EMBXILFUN && err <= EMBXGTAR;
+}
 
 ModbusSource::ModbusSource(DeviceMap map, FieldRegistry &field_registry)
     : map_(map) {
@@ -21,36 +29,46 @@ ModbusSource::ModbusSource(DeviceMap map, FieldRegistry &field_registry)
         throw std::runtime_error("Failed to allocate modbus context");
     }
     modbus_set_slave(ctx_.get(), map.modbus_device_id.value_or(1));
-
-    // TODO: Move connection logic into own function?
-    if (modbus_connect(ctx_.get())) {
-        throw std::runtime_error("Modbus connection failed");
-    }
 };
 
 std::vector<Measurement> ModbusSource::Poll() {
+    if (!is_connected_) {
+        Connect();
+    }
+
     std::vector<Measurement> measurements = {};
 
     std::chrono::time_point now = std::chrono::system_clock::now();
     std::uint16_t regs[125];
 
-    for (std::size_t i = 0; i < map_.fields.size(); i++) {
-        DeviceField &field = map_.fields[i];
-
+    for (DeviceField &field : map_.fields) {
         if (!field.modbus)
             continue;
 
         int count = field.modbus->reg_end - field.modbus->reg_start + 1;
         if (modbus_read_registers(ctx_.get(), field.modbus->reg_start, count,
                                   regs) != count) {
-            throw std::runtime_error("Modbus read failed");
+            int err = errno;
+            if (!IsModbusException(err))
+                is_connected_ = false;
+            throw std::runtime_error(std::string("Modbus read failed: ") +
+                                     modbus_strerror(err));
         }
-        measurements.push_back(
-            {ids_[i], now, DecodeRegisters(regs, count, field.type)});
+        measurements.push_back({ids_[measurements.size()], now,
+                                DecodeRegisters(regs, count, field.type)});
     }
 
     return measurements;
 };
+
+void ModbusSource::Connect() {
+    modbus_close(ctx_.get()); // no-op if not open
+    if (modbus_connect(ctx_.get())) {
+        throw std::runtime_error(std::string("Modbus connection failed: ") +
+                                 modbus_strerror(errno));
+    }
+    is_connected_ = true;
+}
 
 FieldValue ModbusSource::DecodeRegisters(const std::uint16_t *r, int count,
                                          WireType type) {

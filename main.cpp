@@ -2,8 +2,10 @@
 #include "DeviceMap.h"
 #include "Measurement.h"
 #include "ModbusSource.h"
+#include <exception>
 #include <iostream>
 #include <string>
+#include <unistd.h>
 
 int main(int argc, char *argv[]) {
     if (argc < 3) {
@@ -23,11 +25,25 @@ int main(int argc, char *argv[]) {
 
     ModbusSource source = ModbusSource(map, field_registry);
 
-    std::vector<Measurement> measurements = source.Poll();
+    while (true) {
+        std::vector<Measurement> measurements = {};
 
-    for (Measurement &m : measurements) {
-        std::cout << field_registry.Get(m.id).name << ": "
-                  << FieldValueToString(m.value) << "\n";
+        try {
+            measurements = source.Poll();
+        } catch (std::exception &e) {
+            std::cerr << e.what() << "\n";
+            sleep(5);
+        }
+
+        for (Measurement &m : measurements) {
+            std::string field_name = field_registry.Get(m.id).name;
+            if (!field_name.ends_with(argv[2]))
+                continue;
+            std::cout << field_name << ": " << FieldValueToString(m.value)
+                      << "\n";
+        }
+        sleep(1);
     }
+
     return 0;
 }

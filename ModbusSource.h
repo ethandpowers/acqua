@@ -27,6 +27,9 @@ class ModbusSource : public Source {
     DeviceMap map_;
     std::unique_ptr<modbus_t, ModbusContextDeleter> ctx_;
     std::vector<FieldId> ids_;
+    bool is_connected_ = false;
+
+    void Connect();
 
     FieldValue DecodeRegisters(const std::uint16_t *r, int count,
                                WireType type);
