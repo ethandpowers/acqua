@@ -37,5 +37,6 @@ struct Measurement {
 };
 
 std::string FieldValueToString(FieldValue value);
+std::string FieldTypeToString(FieldType type);
 
 #endif // !H_MEASUREMENT
