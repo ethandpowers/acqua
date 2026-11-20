@@ -1,5 +1,6 @@
 
 #include "Measurement.h"
+#include <stdexcept>
 
 std::string FieldValueToString(FieldValue value) {
     return std::visit(
@@ -14,4 +15,21 @@ std::string FieldValueToString(FieldValue value) {
             }
         },
         value);
+}
+
+std::string FieldTypeToString(FieldType type) {
+    switch (type) {
+    case FieldType::String:
+        return "string";
+    case FieldType::Int64:
+        return "int64";
+    case FieldType::Uint64:
+        return "uint64";
+    case FieldType::Double:
+        return "double";
+    case FieldType::Bool:
+        return "bool";
+    }
+
+    throw std::logic_error("Unhandled FieldType");
 }
