@@ -2,9 +2,13 @@
 #include "AcquaConfig.h"
 #include "DeviceMap.h"
 #include "Measurement.h"
+#include "MeasurementQueue.h"
 #include "ModbusSource.h"
 #include "Registry.h"
 #include "Source.h"
+#include "SourceRunner.h"
+#include <chrono>
+#include <csignal>
 #include <exception>
 #include <iostream>
 #include <memory>
@@ -12,7 +16,15 @@
 #include <unistd.h>
 #include <vector>
 
+namespace {
+volatile std::sig_atomic_t g_stop = 0;
+void OnSignal(int) { g_stop = 1; }
+} // namespace
+
 int main() {
+    std::signal(SIGINT, OnSignal);
+    std::signal(SIGTERM, OnSignal);
+
     AcquaConfig config;
     try {
         config = GetAcquaConfig();
@@ -22,40 +34,36 @@ int main() {
     }
 
     Registry registry;
-    std::vector<std::unique_ptr<Source>> sources;
+    MeasurementQueue queue(1024);
+    std::vector<std::unique_ptr<SourceRunner>> runners;
 
+    // Build Sources
+    std::vector<std::unique_ptr<Source>> sources;
     for (SourceConfig &source_config : config.sources) {
         SourceId id = registry.RegisterSource(source_config);
-
         switch (source_config.type) {
         case SourceType::Modbus: {
-            DeviceMap map = ParseDeviceMap(source_config.config_file);
-
-            sources.push_back(
-                std::make_unique<ModbusSource>(id, std::move(map), registry));
-
+            sources.push_back(std::make_unique<ModbusSource>(
+                id, ParseDeviceMap(source_config.config_file), registry));
             break;
         }
         }
     }
 
-    while (true) {
-        for (std::unique_ptr<Source> &source : sources) {
-            std::vector<Measurement> measurements = {};
+    // Start source threads
+    for (std::unique_ptr<Source> &source : sources) {
+        runners.push_back(std::make_unique<SourceRunner>(
+            std::move(source), queue, std::chrono::seconds(1)));
+    }
 
-            try {
-                measurements = source->Poll();
-            } catch (std::exception &e) {
-                std::cerr << e.what() << "\n";
-                sleep(5);
-            }
-
-            for (Measurement &m : measurements) {
-                std::string field_name = registry.GetField(m.id).name;
-                std::cout << field_name << ": " << FieldValueToString(m.value)
+    while (!g_stop) {
+        for (Batch &batch : queue.PopAll(std::chrono::milliseconds(500))) {
+            for (const Measurement &m : batch) {
+                const FieldMetadata &f = registry.GetField(m.id);
+                std::cout << registry.GetSource(f.source_id).name << "."
+                          << f.name << ": " << FieldValueToString(m.value)
                           << "\n";
             }
-            sleep(1);
         }
     }
 
