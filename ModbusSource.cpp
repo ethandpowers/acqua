@@ -14,14 +14,14 @@ static bool IsModbusException(int err) {
     return err >= EMBXILFUN && err <= EMBXGTAR;
 }
 
-ModbusSource::ModbusSource(std::string name, DeviceMap map,
-                           FieldRegistry &field_registry)
+ModbusSource::ModbusSource(SourceId id, DeviceMap map, Registry &registry)
     : map_(map) {
     for (DeviceField &field : map.fields) {
         if (!field.modbus)
             continue;
-        ids_.push_back(field_registry.Register(
-            FieldMetadata{.name = name + "." + field.field,
+        ids_.push_back(registry.RegisterField(
+            FieldMetadata{.source_id = id,
+                          .name = field.field,
                           .type = ToFieldType(field.type)}));
     }
 
@@ -42,6 +42,7 @@ std::vector<Measurement> ModbusSource::Poll() {
     std::chrono::time_point now = std::chrono::system_clock::now();
     std::uint16_t regs[125];
 
+    std::size_t i = 0;
     for (DeviceField &field : map_.fields) {
         if (!field.modbus)
             continue;
@@ -55,8 +56,9 @@ std::vector<Measurement> ModbusSource::Poll() {
             throw std::runtime_error(std::string("Modbus read failed: ") +
                                      modbus_strerror(err));
         }
-        measurements.push_back({ids_[measurements.size()], now,
-                                DecodeRegisters(regs, count, field.type)});
+        measurements.push_back(
+            {ids_[i], now, DecodeRegisters(regs, count, field.type)});
+        i++;
     }
 
     return measurements;
