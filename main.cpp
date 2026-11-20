@@ -1,10 +1,12 @@
 
 #include "AcquaConfig.h"
 #include "DeviceMap.h"
+#include "HttpSink.h"
 #include "Measurement.h"
 #include "MeasurementQueue.h"
 #include "ModbusSource.h"
 #include "Registry.h"
+#include "SinkRunner.h"
 #include "Source.h"
 #include "SourceRunner.h"
 #include <chrono>
@@ -34,7 +36,7 @@ int main() {
     }
 
     Registry registry;
-    MeasurementQueue queue(1024);
+    MeasurementQueue source_queue(1024);
     std::vector<std::unique_ptr<SourceRunner>> runners;
 
     // Build Sources
@@ -50,21 +52,37 @@ int main() {
         }
     }
 
+    // Sources must register all their fields upon construction.  The registry
+    // is not yet thread safe.
+
     // Start source threads
     for (std::unique_ptr<Source> &source : sources) {
         runners.push_back(std::make_unique<SourceRunner>(
-            std::move(source), queue, std::chrono::seconds(1)));
+            std::move(source), source_queue, std::chrono::seconds(1)));
+    }
+
+    // Start the sink threads
+    std::vector<std::unique_ptr<SinkRunner>> sinks;
+    for (SinkConfig &sink_config : config.sinks) {
+        switch (sink_config.type) {
+        case SinkType::Http: {
+            sinks.push_back(std::make_unique<SinkRunner>(
+                std::make_unique<HttpSink>(registry, sink_config),
+                std::chrono::milliseconds(500)));
+            break;
+        }
+        }
     }
 
     // TODO: Perform transformations
 
     while (!g_stop) {
-        for (Batch &batch : queue.PopAll(std::chrono::milliseconds(500))) {
-            for (const Measurement &m : batch) {
-                const FieldMetadata &f = registry.GetField(m.id);
-                std::cout << registry.GetSource(f.source_id).name << "."
-                          << f.name << ": " << FieldValueToString(m.value)
-                          << "\n";
+        std::deque<Batch> batches =
+            source_queue.PopAll(std::chrono::milliseconds(500));
+
+        for (Batch &batch : batches) {
+            for (std::unique_ptr<SinkRunner> &sink : sinks) {
+                sink->queue.Push(batch);
             }
         }
     }

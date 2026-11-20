@@ -6,7 +6,7 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-add_executable(acqua main.cpp DeviceMap.cpp ModbusSource.cpp Measurement.cpp AcquaConfig.cpp Registry.cpp MeasurementQueue.cpp SourceRunner.cpp)
+add_executable(acqua main.cpp DeviceMap.cpp ModbusSource.cpp Measurement.cpp AcquaConfig.cpp Registry.cpp MeasurementQueue.cpp SourceRunner.cpp SinkRunner.cpp HttpSink.cpp)
 
 target_compile_options(acqua PRIVATE
     $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra>
@@ -22,11 +22,18 @@ FetchContent_Declare(
     GIT_REPOSITORY https://github.com/jbeder/yaml-cpp.git
     GIT_TAG        yaml-cpp-0.9.0
 )
-
 FetchContent_MakeAvailable(yaml-cpp)
+
+FetchContent_Declare(
+  httplib
+  GIT_REPOSITORY https://github.com/yhirose/cpp-httplib.git
+  GIT_TAG v0.67.0
+)
+FetchContent_MakeAvailable(httplib)
 
 target_link_libraries(
     acqua
     PRIVATE
     yaml-cpp::yaml-cpp
-    PkgConfig::LIBMODBUS)
+    PkgConfig::LIBMODBUS
+    httplib::httplib)
