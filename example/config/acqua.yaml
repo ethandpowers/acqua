@@ -5,3 +5,8 @@ sources:
   - type: modbus
     name: unico_l0_dc_ac
     config_file: /home/epowers/project-faux/maps/unico_l0_dc_ac.yaml
+
+sinks:
+  - type: http
+    name: rest_api
+    port: 80

@@ -1,4 +1,5 @@
 #include "AcquaConfig.h"
+#include <cstddef>
 #include <stdexcept>
 #include <yaml-cpp/node/node.h>
 #include <yaml-cpp/node/parse.h>
@@ -51,6 +52,40 @@ AcquaConfig GetAcquaConfig() {
             source_node["config_file"].as<std::string>();
 
         config.sources.push_back(source_config);
+    }
+
+    if (!input["sinks"] || !input["sinks"].IsSequence()) {
+        throw std::runtime_error("At least one sink is required");
+    }
+
+    for (std::size_t i = 0; i < input["sinks"].size(); i++) {
+        SinkConfig sink_config = {};
+        YAML::Node sink_node = input["sinks"][i];
+
+        // Parse sink type
+        if (!sink_node["type"])
+            throw std::runtime_error("Sink is missing type");
+
+        std::string type_str = sink_node["type"].as<std::string>();
+
+        if (type_str == "http") {
+            sink_config.type = SinkType::Http;
+        } else {
+            throw std::runtime_error(
+                std::string("Unsupported sync type: " + type_str));
+        }
+
+        // Parse sink name
+        if (!sink_node["name"])
+            throw std::runtime_error("Sink is missing name");
+
+        sink_config.name = sink_node["name"].as<std::string>();
+
+        // Parse optional port
+        if (sink_node["port"]) {
+            sink_config.port = sink_node["port"].as<int>(-1);
+        }
+        config.sinks.push_back(sink_config);
     }
 
     return config;
