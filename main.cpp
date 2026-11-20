@@ -3,6 +3,8 @@
 #include "DeviceMap.h"
 #include "Measurement.h"
 #include "ModbusSource.h"
+#include "Registry.h"
+#include "Source.h"
 #include <exception>
 #include <iostream>
 #include <memory>
@@ -19,16 +21,18 @@ int main() {
         return 1;
     }
 
-    FieldRegistry field_registry;
+    Registry registry;
     std::vector<std::unique_ptr<Source>> sources;
 
     for (SourceConfig &source_config : config.sources) {
+        SourceId id = registry.RegisterSource(source_config);
+
         switch (source_config.type) {
         case SourceType::Modbus: {
             DeviceMap map = ParseDeviceMap(source_config.config_file);
 
-            sources.push_back(std::make_unique<ModbusSource>(
-                source_config.name, std::move(map), field_registry));
+            sources.push_back(
+                std::make_unique<ModbusSource>(id, std::move(map), registry));
 
             break;
         }
@@ -47,7 +51,7 @@ int main() {
             }
 
             for (Measurement &m : measurements) {
-                std::string field_name = field_registry.Get(m.id).name;
+                std::string field_name = registry.GetField(m.id).name;
                 std::cout << field_name << ": " << FieldValueToString(m.value)
                           << "\n";
             }

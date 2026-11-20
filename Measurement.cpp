@@ -1,13 +1,6 @@
 
 #include "Measurement.h"
 
-FieldId FieldRegistry::Register(FieldMetadata meta) {
-    fields_.push_back(meta);
-    return fields_.size() - 1;
-};
-
-const FieldMetadata &FieldRegistry::Get(FieldId id) { return fields_.at(id); }
-
 std::string FieldValueToString(FieldValue value) {
     return std::visit(
         [](const auto &arg) -> std::string {

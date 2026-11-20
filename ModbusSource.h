@@ -4,6 +4,7 @@
 
 #include "DeviceMap.h"
 #include "Measurement.h"
+#include "Registry.h"
 #include "Source.h"
 #include <memory>
 #include <modbus/modbus-tcp.h>
@@ -19,8 +20,7 @@ struct ModbusContextDeleter {
 
 class ModbusSource : public Source {
   public:
-    ModbusSource(std::string name, DeviceMap map,
-                 FieldRegistry &field_registry);
+    ModbusSource(SourceId id, DeviceMap map, Registry &registry);
 
     std::vector<Measurement> Poll() override;
 

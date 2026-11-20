@@ -5,24 +5,25 @@
 #include <cstdint>
 #include <string>
 #include <variant>
-#include <vector>
+
+using SourceId = std::uint32_t;
+
+// More source types coming soon!
+enum class SourceType { Modbus };
+
+struct SourceMetadata {
+    std::string name;
+    SourceType type;
+};
 
 using FieldId = std::uint32_t;
 
 enum class FieldType { String, Int64, Uint64, Double, Bool };
 
 struct FieldMetadata {
+    SourceId source_id;
     std::string name;
     FieldType type;
-};
-
-class FieldRegistry {
-  public:
-    FieldId Register(FieldMetadata meta);
-    const FieldMetadata &Get(FieldId id);
-
-  private:
-    std::vector<FieldMetadata> fields_;
 };
 
 // Using larger fields here.  I can promote smaller types when ingesting

@@ -1,11 +1,9 @@
 #ifndef H_ACQUA_CONFIG
 #define H_ACQUA_CONFIG
 
+#include "Measurement.h"
 #include <string>
 #include <vector>
-
-// More source types coming soon!
-enum class SourceType { Modbus };
 
 struct SourceConfig {
     SourceType type;
