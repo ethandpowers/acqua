@@ -56,6 +56,8 @@ int main() {
             std::move(source), queue, std::chrono::seconds(1)));
     }
 
+    // TODO: Perform transformations
+
     while (!g_stop) {
         for (Batch &batch : queue.PopAll(std::chrono::milliseconds(500))) {
             for (const Measurement &m : batch) {

@@ -11,10 +11,20 @@ struct SourceConfig {
     std::string config_file;
 };
 
+enum class SinkType { Http };
+
+struct SinkConfig {
+    SinkType type;
+    std::string name;
+    // TODO: Different sinks may have different options, so it might be better
+    // to separate these out into their own structs for the various sink types
+    int port = -1;
+};
+
 struct AcquaConfig {
     std::vector<SourceConfig> sources;
     // TODO: transformations
-    // TODO: data destinations
+    std::vector<SinkConfig> sinks;
 };
 
 AcquaConfig GetAcquaConfig();
