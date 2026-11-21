@@ -1,8 +1,12 @@
 cmake_minimum_required(VERSION 3.15)
 
 if(POLICY CMP0135)
-  cmake_policy(SET CMP0135 NEW)
+    cmake_policy(SET CMP0135 NEW)
 endif()
+
+set(HTTPLIB_USE_ZSTD_IF_AVAILABLE OFF CACHE BOOL "" FORCE)
+set(HTTPLIB_USE_ZLIB_IF_AVAILABLE OFF CACHE BOOL "" FORCE)
+set(HTTPLIB_USE_OPENSSL_IF_AVAILABLE OFF CACHE BOOL "" FORCE)
 
 project(acqua VERSION 0.1 LANGUAGES C CXX)
 
@@ -15,6 +19,7 @@ add_executable(acqua main.cpp DeviceMap.cpp ModbusSource.cpp Measurement.cpp Acq
 target_compile_options(acqua PRIVATE
     $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra>
 )
+
 
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(LIBMODBUS REQUIRED IMPORTED_TARGET libmodbus)
