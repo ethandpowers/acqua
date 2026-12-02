@@ -1,0 +1,21 @@
+sources:
+  - type: modbus
+    name: map_name
+    config_file: /home/epowers/project-faux/maps/<map_name>.yaml
+  - type: modbus
+    name: other_map_name
+    config_file: /home/epowers/project-faux/maps/<other_map_name>.yaml
+
+sinks:
+  - type: http
+    name: rest_api
+    port: 8080
+  - type: mariadb-instant
+    name: db_instant
+    host: localhost
+    port: 3306
+    user: your_name
+    password: your_password
+    db: your_db
+    table: measurements_instant
+    engine: Memory
