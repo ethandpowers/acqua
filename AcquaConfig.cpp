@@ -70,6 +70,8 @@ AcquaConfig GetAcquaConfig() {
 
         if (type_str == "http") {
             sink_config.type = SinkType::Http;
+        } else if (type_str == "mariadb-instant") {
+            sink_config.type = SinkType::MariadbInstant;
         } else {
             throw std::runtime_error(
                 std::string("Unsupported sync type: " + type_str));
@@ -81,10 +83,29 @@ AcquaConfig GetAcquaConfig() {
 
         sink_config.name = sink_node["name"].as<std::string>();
 
-        // Parse optional port
+        // Parse optional/specific properties
+        if (sink_node["host"]) {
+            sink_config.host = sink_node["host"].as<std::string>();
+        }
         if (sink_node["port"]) {
             sink_config.port = sink_node["port"].as<int>(-1);
         }
+        if (sink_node["user"]) {
+            sink_config.user = sink_node["user"].as<std::string>();
+        }
+        if (sink_node["password"]) {
+            sink_config.password = sink_node["password"].as<std::string>();
+        }
+        if (sink_node["db"]) {
+            sink_config.db = sink_node["db"].as<std::string>();
+        }
+        if (sink_node["table"]) {
+            sink_config.table = sink_node["table"].as<std::string>();
+        }
+        if (sink_node["engine"]) {
+            sink_config.engine = sink_node["engine"].as<std::string>();
+        }
+
         config.sinks.push_back(sink_config);
     }
 
