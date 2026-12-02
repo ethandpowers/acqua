@@ -1,12 +1,21 @@
 sources:
   - type: modbus
     name: unico_l0_ac_dc
-    config_file: /home/epowers/project-faux/maps/unico_l0_ac_dc.yaml
+    config_file: /home/epowers/Projects/project-faux/maps/unico_l0_ac_dc.yaml
   - type: modbus
     name: unico_l0_dc_ac
-    config_file: /home/epowers/project-faux/maps/unico_l0_dc_ac.yaml
+    config_file: /home/epowers/Projects/project-faux/maps/unico_l0_dc_ac.yaml
 
 sinks:
   - type: http
     name: rest_api
-    port: 80
+    port: 8080
+  - type: mariadb-instant
+    name: unico_db
+    host: localhost
+    port: 3306
+    user: epowers
+    password: ""
+    db: test
+    table: measurements
+    engine: Memory

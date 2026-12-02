@@ -2,6 +2,7 @@
 #include "AcquaConfig.h"
 #include "DeviceMap.h"
 #include "HttpSink.h"
+#include "MariadbInstantSink.h"
 #include "Measurement.h"
 #include "MeasurementQueue.h"
 #include "ModbusSource.h"
@@ -70,6 +71,11 @@ int main() {
                 std::make_unique<HttpSink>(registry, sink_config),
                 std::chrono::milliseconds(500)));
             break;
+        }
+        case SinkType::MariadbInstant: {
+            sinks.push_back(std::make_unique<SinkRunner>(
+                std::make_unique<MariadbInstantSink>(registry, sink_config),
+                std::chrono::milliseconds(500)));
         }
         }
     }
