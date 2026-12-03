@@ -3,14 +3,29 @@
 #include "Measurement.h"
 #include "MeasurementQueue.h"
 #include "Registry.h"
+#include <chrono>
 #include <conncpp/Connection.hpp>
+#include <cstdio>
+#include <ctime>
 #include <exception>
-//#include <format>
 #include <iostream>
+#include <sstream>
 #include <stdexcept>
 #include <string>
-#include <cstring>
-#include <sstream>
+
+static std::string ToMariadbDateTime(std::chrono::system_clock::time_point tp) {
+    using namespace std::chrono;
+    auto secs = floor<seconds>(tp);
+    auto micros = duration_cast<microseconds>(tp - secs).count();
+    std::time_t tt = system_clock::to_time_t(secs);
+    std::tm tm{};
+    gmtime_r(&tt, &tm);
+    char buf[64];
+    std::snprintf(buf, sizeof(buf), "%04d-%02d-%02d %02d:%02d:%02d.%06lld",
+                  tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour,
+                  tm.tm_min, tm.tm_sec, static_cast<long long>(micros));
+    return buf;
+}
 
 static std::string BuildJDBCString(const SinkConfig &config) {
     std::string str = "jdbc:mariadb://";
@@ -62,18 +77,7 @@ void MariadbInstantSink::Process(const Batch &batch) {
             insert_stmt_->setString(2, field.name);
             insert_stmt_->setString(3, FieldTypeToString(field.type));
             insert_stmt_->setString(4, FieldValueToString(m.value));
-
-            auto tt = std::chrono::system_clock::to_time_t(m.timestamp);
-            std::tm tm{};
-            localtime_r(&tt, &tm);
-
-            char datetime[32];
-            std::strftime(datetime,
-                        sizeof(datetime),
-                        "%Y-%m-%d %H:%M:%S.123",
-                        &tm);
-
-            insert_stmt_->setDateTime(5, datetime);
+            insert_stmt_->setDateTime(5, ToMariadbDateTime(m.timestamp));
 
             insert_stmt_->addBatch();
         }
@@ -109,6 +113,10 @@ void MariadbInstantSink::EnsureConnected() {
         }
 
         conn_.reset(sql::DriverManager::getConnection(url, properties));
+
+        // Timestamps are sent as UTC
+        std::unique_ptr<sql::Statement> stmt(conn_->createStatement());
+        stmt->execute("SET time_zone = '+00:00'");
         return;
     } catch (std::exception &e) {
         std::cerr << "Failed to connect: " << e.what() << "\n";
