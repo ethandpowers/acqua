@@ -3,12 +3,29 @@
 #include "Measurement.h"
 #include "MeasurementQueue.h"
 #include "Registry.h"
+#include <chrono>
 #include <conncpp/Connection.hpp>
+#include <cstdio>
+#include <ctime>
 #include <exception>
-#include <format>
 #include <iostream>
+#include <sstream>
 #include <stdexcept>
 #include <string>
+
+static std::string ToMariadbDateTime(std::chrono::system_clock::time_point tp) {
+    using namespace std::chrono;
+    auto secs = floor<seconds>(tp);
+    auto micros = duration_cast<microseconds>(tp - secs).count();
+    std::time_t tt = system_clock::to_time_t(secs);
+    std::tm tm{};
+    gmtime_r(&tt, &tm);
+    char buf[64];
+    std::snprintf(buf, sizeof(buf), "%04d-%02d-%02d %02d:%02d:%02d.%06lld",
+                  tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour,
+                  tm.tm_min, tm.tm_sec, static_cast<long long>(micros));
+    return buf;
+}
 
 static std::string BuildJDBCString(const SinkConfig &config) {
     std::string str = "jdbc:mariadb://";
@@ -60,7 +77,8 @@ void MariadbInstantSink::Process(const Batch &batch) {
             insert_stmt_->setString(2, field.name);
             insert_stmt_->setString(3, FieldTypeToString(field.type));
             insert_stmt_->setString(4, FieldValueToString(m.value));
-            insert_stmt_->setDateTime(5, std::format("{:%F %T}", m.timestamp));
+            insert_stmt_->setDateTime(5, ToMariadbDateTime(m.timestamp));
+
             insert_stmt_->addBatch();
         }
 
@@ -95,6 +113,10 @@ void MariadbInstantSink::EnsureConnected() {
         }
 
         conn_.reset(sql::DriverManager::getConnection(url, properties));
+
+        // Timestamps are sent as UTC
+        std::unique_ptr<sql::Statement> stmt(conn_->createStatement());
+        stmt->execute("SET time_zone = '+00:00'");
         return;
     } catch (std::exception &e) {
         std::cerr << "Failed to connect: " << e.what() << "\n";
@@ -108,19 +130,19 @@ void MariadbInstantSink::EnsureTableExists() {
     if (table_exists_)
         return;
 
-    std::string query = std::format("\
-CREATE TABLE IF NOT EXISTS {} (\
-    source VARCHAR(255) NOT NULL,\
-    field VARCHAR(255) NOT NULL,\
-    field_type VARCHAR(16) NOT NULL,\
-    value VARCHAR(255) NOT NULL,\
-    timestamp TIMESTAMP(6) NOT NULL,\
-    PRIMARY KEY (source, field)\
-) ENGINE={}",
-                                    config_.table, config_.engine);
+    std::ostringstream sql;
+
+    sql << "CREATE TABLE IF NOT EXISTS " << config_.table << " ("
+        << "source VARCHAR(255) NOT NULL,"
+        << "field VARCHAR(255) NOT NULL,"
+        << "field_type VARCHAR(16) NOT NULL,"
+        << "value VARCHAR(255) NOT NULL,"
+        << "timestamp TIMESTAMP(6) NOT NULL,"
+        << "PRIMARY KEY (source, field)"
+        << ") ENGINE=" << config_.engine;
 
     std::unique_ptr<sql::Statement> stmt(conn_->createStatement());
-    stmt->execute(query);
+    stmt->execute(sql.str());
 
     table_exists_ = true;
 }
@@ -129,9 +151,14 @@ void MariadbInstantSink::EnsurePreparedInsert() {
     if (insert_stmt_)
         return;
 
-    std::string query = std::format("\
-INSERT INTO {} (source, field, field_type, value, timestamp) VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value), timestamp = VALUES(timestamp)",
-                                    config_.table);
+    std::ostringstream sql;
 
-    insert_stmt_.reset(conn_->prepareStatement(query));
+    sql << "INSERT INTO " << config_.table
+        << " (source, field, field_type, value, timestamp) "
+        << "VALUES (?, ?, ?, ?, ?) "
+        << "ON DUPLICATE KEY UPDATE "
+        << "value = VALUES(value), "
+        << "timestamp = VALUES(timestamp)";
+
+    insert_stmt_.reset(conn_->prepareStatement(sql.str()));
 }
